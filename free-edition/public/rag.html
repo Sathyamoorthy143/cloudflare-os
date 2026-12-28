@@ -29,7 +29,7 @@
 <div class="source">
 <div class="docicon"><svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5Zm0 0v6h5M9 12h6m-6 4h6"/></svg></div>
 <div class="grow"><strong id="filename"></strong><small id="scope"></small></div>
-<button id="rules" class="border" hidden>File rules</button><button id="change" class="quiet">Change</button>
+<button id="analyze" class="border" hidden>Analyze</button><button id="rules" class="border" hidden>File rules</button><button id="change" class="quiet">Change</button>
 </div>
 <div id="thread">
 <div id="intro"><div class="art"></div><h2>Ask about this file</h2><p id="guide"></p><div id="examples"></div></div>
@@ -39,6 +39,7 @@
 <form id="composer">
 <textarea aria-label="Question" id="question" rows="2" placeholder="Ask about your document…" maxlength="350" required></textarea>
 <div class="toolbar"><select id="format" aria-label="Answer style"><option value="sources">Totals + sources</option><option value="table">Detailed table</option><option value="short">Short answer</option></select>
+<label class="tick" id="use-model" hidden><input id="interpret" type="checkbox">AI assist</label>
 <button type="button" class="quiet" id="reset" hidden>Clear context</button>
 <button id="send" class="primary" aria-label="Send question"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>
 </form><small id="privacy"></small></div>
@@ -49,6 +50,22 @@
 <div class="top"><h2>Saved documents</h2><button class="close" aria-label="Close">×</button></div>
 <p>Choose a single saved source. File parts are grouped automatically.</p>
 <div id="documents"></div>
+</dialog>
+<dialog id="builder">
+<div class="top"><h2>Analyze your table</h2><button class="close" aria-label="Close">×</button></div>
+<p>Choose fields to calculate on this device. Leave dates empty to include the entire selection.</p>
+<form id="build-form">
+<div class="row"><label>Calculation<select id="operation"></select></label><label>Value column<select id="measure"></select></label></div>
+<div class="row"><label>Group by<select id="group"></select></label><label>Order status<select id="ship-state"></select></label></div>
+<label>Date column<select id="period-field"></select></label>
+<div class="row"><label>From<input id="start-day" type="date"></label><label>Through<input id="end-day" type="date"></label></div>
+<div id="conditions"></div>
+<button class="border" type="button" id="more-filter">+ Add filter</button>
+<div class="row"><label>Sort<select id="rank"><option value="none">Default</option><option value="desc">Highest first</option><option value="asc">Lowest first</option></select></label>
+<label>Result limit<input id="how-many" type="number" min="1" max="500" placeholder="All"></label></div>
+<small id="plan-error" role="alert"></small>
+<div class="row"><button type="submit" class="primary">Calculate</button><button class="quiet" id="clear-plan" type="button">Reset</button></div>
+</form>
 </dialog>
 <dialog id="options">
 <div class="top"><h2>File rules</h2><button class="close" aria-label="Close">×</button></div>
