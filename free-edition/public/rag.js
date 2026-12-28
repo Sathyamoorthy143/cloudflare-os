@@ -89,7 +89,10 @@ function openSource(next){
   if(table){
     const types=table.rows[0].map(keyOf),order=types.indexOf('order');
     const hints=order>=0?['How many orders?']:[];
-    if(types.includes('sewBal'))hints.push('Total sewing balance');
+    if(types.includes('sewBal')){
+      hints.push('Total sewing balance');
+      if(table.rows[0].some(v=>/^(EX FACTORY|SHIPMENT|SEW ACTUAL DATE|PP MEETING DATE)/i.test(v)))hints.push('Total sewing balance last Sunday');
+    }
     if(order>=0&&table.rows[1][order])hints.push('Order '+table.rows[1][order]);
     if(!hints.length&&types.some(Boolean))hints.push('Production summary');
     $('guide').textContent=types.some(Boolean)?'Check quantities, balances or individual orders. Ask “What about packing?” to continue with the same selection.':'Search for an exact name or value to see matching rows.';
@@ -230,7 +233,8 @@ document.ondragover=e=>{e.preventDefault();if(!$('welcome').hidden)document.body
 document.ondragleave=()=>document.body.classList.remove('drag');
 document.ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');if(!$('welcome').hidden&&!document.querySelector('dialog[open]'))selectFile(e.dataTransfer.files[0]);};
 
-function addRows(parent,indices,table){
+function addRows(parent,indices,table,first=[]){
+  const columns=[...new Set([...first,...table.rows[0].keys()])];
   const box=el('div',null,'grid'),grid=el('table'),nav=el('div',null,'row');
   const prev=el('button','Previous','quiet'),next=el('button','Next','quiet'),page=el('small');
   let offset=0;
@@ -239,7 +243,7 @@ function addRows(parent,indices,table){
     for(const i of [0,...indices.slice(offset,offset+40)]){
       const row=el('tr'),tag=i?'td':'th';
       row.append(el(tag,i?table.rowNumbers[i]:'Row'));
-      for(const v of table.rows[i])row.append(el(tag,v||'—'));
+      for(const j of columns)row.append(el(tag,table.rows[i][j]||'—'));
       grid.append(row);
     }
     page.textContent=fmt(offset+1)+'–'+fmt(Math.min(offset+40,indices.length))+' of '+fmt(indices.length);
@@ -249,10 +253,62 @@ function addRows(parent,indices,table){
   box.append(grid);parent.append(box);nav.append(prev,page,next);
   if(indices.length>40)parent.append(nav);render();
 }
+const readable=text=>text.replace(/SEW BLANCE QTY/gi,'Sewing balance').replace(/PACKED BAL QTY/gi,'Packing balance');
+function dateReport(article,table,result,style){
+  const {groups,day,title,base}=result;
+  const report=el('section',null,'date-report');
+  report.append(el('strong',title),el('small','Question · '+base));
+  const matched=groups.filter(g=>g.indices.length);
+  if(!matched.length)report.append(el('p','No rows matched this day in the available date columns. Check the file, row range or another date.'));
+  const rows=el('div',null,'date-summary'),drill=el('div',null,'date-source');
+  const buttons=new Map();
+  function show(group){
+    drill.replaceChildren();
+    for(const [g,button] of buttons)button.setAttribute('aria-expanded',String(g===group));
+    if(!group)return;
+    const ids=group.indices.slice(0,6).map(i=>table.rowNumbers[i]);
+    drill.append(el('strong',group.label+' · '+table.name),el('small','Source rows '+ids.join(', ')+(group.indices.length>6?' …':'')));
+    const cols=table.rows[0];
+    const first=[group.column,...cols.flatMap((v,i)=>group.answer.includes(v+' · ')?[i]:[]),...cols.flatMap((v,i)=>['buyer','order','design'].includes(keyOf(v))?[i]:[])];
+    addRows(drill,group.indices,table,first);
+  }
+  for(const g of groups){
+    const row=el('div',null,'date-line'),label=el('div'),output=el('div',readable(g.answer),'date-value');
+    label.append(el('strong',g.label));
+    if(g.indices.length){
+      const count=fmt(g.indices.length)+(g.indices.length===1?' row':' rows');
+      if(style==='short')label.append(el('small',count));
+      else{
+        const button=el('button','View '+count,'inspect');
+        button.setAttribute('aria-label','View '+count+' for '+g.label);
+        button.setAttribute('aria-expanded','false');
+        button.onclick=()=>show(button.getAttribute('aria-expanded')==='true'?null:g);
+        buttons.set(g,button);label.append(button);
+      }
+    }else row.classList.add('no-match');
+    if(g.invalid)label.append(el('small',fmt(g.invalid)+' invalid date values skipped'));
+    row.append(label,output);rows.append(row);
+  }
+  report.append(rows);
+  if(style!=='short'){
+    report.append(el('small',groups.length>1?'Each date column is checked separately. A row can appear in more than one result. Balances use the values saved in this file.':'Balances use the values saved in this file.'));
+    report.append(drill);
+    if(style==='table'&&matched.length)show(matched[0]);
+  }
+  const change=el('div',null,'change-day'),picker=el('input'),button=el('button','Check date','border');
+  picker.type='date';picker.value=day;picker.setAttribute('aria-label','Check another date');
+  button.onclick=()=>{if(picker.value)ask(result.query.slice(0,-10)+picker.value);};
+  change.append(picker,button);report.append(change);article.append(report);
+}
 function renderTable(article,q){
   const {table}=active,style=$('format').value;
   const result=groundedTable(table,q,context);
-  const answer=result.message.replace(/SEW BLANCE QTY/gi,'Sewing balance').replace(/PACKED BAL QTY/gi,'Packing balance');
+  if(result.groups){
+    context=result.query;
+    dateReport(article,table,result,style);
+    return;
+  }
+  const answer=readable(result.message);
   article.append(el('div',answer,'answer'));
   if(!result.indices.length){context='';return;}
   context=result.query;
