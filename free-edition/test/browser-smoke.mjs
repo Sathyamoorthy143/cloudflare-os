@@ -13,7 +13,7 @@ db.exec('PRAGMA foreign_keys=ON');db.exec(readFileSync(new URL('../migrations/00
 function prepared(sql,args=[]){return {bind(...a){return prepared(sql,a)},async first(){return db.prepare(sql).get(...args)??null},async all(){return {results:db.prepare(sql).all(...args)}},async run(){return db.prepare(sql).run(...args)}}}
 const env={WORKSPACE_TOKEN:'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG',DAILY_AI_CALLS:'5',
   DB:{prepare:prepared,async batch(stmts){db.exec('BEGIN');try{for(const s of stmts)await s.run();db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}},
-  AI:{async run(){return {choices:[{message:{content:'Your sample project plan: define goals, assign actions, review results.'}}]};}},
+  AI:{async run(model,input){if(input.messages[0].content.startsWith('Translate one spreadsheet'))return {response:JSON.stringify({operation:'sum',column:4,group:1})};return {choices:[{message:{content:'Your sample project plan: define goals, assign actions, review results.'}}]};}},
   ASSETS:{async fetch(req){const path=new URL(req.url).pathname;const file=path==='/'?'index.html':path==='/rag'?'rag.html':path.slice(1);if(!/^(?:[a-z-]+\.(?:js|html|css)|vendor\/pdf\/[a-zA-Z0-9_./-]+)$/.test(file)||file.includes('..'))return new Response('Not found',{status:404});let data;try{data=readFileSync(new URL('../public/'+file,import.meta.url));}catch{return new Response('Not found',{status:404});}const type=/\.m?js$/.test(file)?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'application/octet-stream';return new Response(data,{headers:{'Content-Type':type,'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'"}});}}
 };
 let server;
@@ -197,6 +197,35 @@ try{
     assert.match(await question('When is the packing deadline?'),/Friday/);
     assert.match(await question('When is the sewing deadline?'),/Information not found/);
     assert.deepEqual(requests,[]);
+    await page.locator('#change').click();
+    // Test the exact wording using the calendar year in India and a synthetic file.
+    const y=new Date(Date.now()+330*60000).getUTCFullYear();
+    await local('Overall Meeting.csv','CURRENT STATUS,ORDER NO,BUYER NO,SHIPMENT,EX FACTORY,PO QTY,SHIPPED QTY,GOODS READY DATE,SEW BLANCE QTY,Remarks\nRUNNING,201,55UK,01/12/'+y+',20/11/'+y+',50,10,28/11/'+y+',-20,PrivateTag\nRUNNING,202,39,04/12/'+y+',01/12/'+y+',200,200,01/12/'+y+',-40,Secret\nRUNNING,203,39,05/12/'+y+',02/12/'+y+',5,0,,-1,Hidden');
+    await page.locator('#chat').waitFor();
+    await page.locator('#format').selectOption('sources');
+    assert.match(await question('december month order ready to ship'),/1 order · 1 matching row/);
+    assert.match(await question('december order'),/3 orders · 3 matching rows/);
+    await page.locator('article:last-child .report select').selectOption({label:'EX FACTORY'});
+    assert.match(await page.locator('article:last-child .answer').textContent(),/2 orders/);
+    await page.locator('article:last-child .report .grid button').first().click();
+    await page.locator('article:last-child details table').waitFor();
+    await page.locator('#analyze').click();
+    await page.locator('#clear-plan').click();
+    await page.locator('#operation').selectOption('sum');
+    await page.locator('#measure').selectOption({label:'5 · PO QTY'});
+    await page.locator('#build-form button[type="submit"]').click();
+    assert.match(await page.locator('article:last-child .answer').textContent(),/255/);
+    assert.equal(await page.locator('#interpret').isChecked(),false);
+    await question('Manufacturing volumes bucketed by client');
+    assert.deepEqual(requests,[]);
+    await page.locator('#interpret').check();
+    const sent=page.waitForRequest(r=>r.url().endsWith('/api/rag/plan'));
+    await question('Manufacturing volumes bucketed by client');
+    const body=(await sent).postDataJSON();
+    assert.deepEqual(Object.keys(body).sort(),['headings','question']);
+    assert.doesNotMatch(JSON.stringify(body),/55UK|PrivateTag|Remarks|Secret/);
+    assert.match(await page.locator('article:last-child .answer').textContent(),/255/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator('#change').click();
     await page.locator('#library').click();
     await page.locator('#documents button').filter({hasText:'Overall Meeting.csv'}).click();
