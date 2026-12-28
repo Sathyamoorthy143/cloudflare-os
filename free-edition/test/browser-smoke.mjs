@@ -173,6 +173,26 @@ try{
     await page.locator('#apply').click();assert.equal(await page.locator('article').count(),0);
     assert.match(await question('Total PO quantity'),/800/);
     await page.locator('#change').click();
+    await local('Overall Meeting 17.12.2026.csv','CURRENT STATUS,BUYER NO,ORDER NO,SEW BLANCE QTY,PACKED BAL QTY,PP MEETING DATE,EX FACTORY,SHIPMENT,SEW ACTUAL DATE\nRUNNING,55UK,12019,-8,-4,2026-12-10,2026-12-27,2026-12-27,2026-12-14\nRUNNING,39,12888,-10,-7,2026-12-14,2026-12-27,2026-12-12,2026-12-27\nCLOSED,55UK,12019,-100,-12,2026-12-27,2026-12-27,2026-12-27,2026-12-27');
+    await page.locator('#chat').waitFor();
+    const dateAsk=async q=>{
+      await page.locator('#question').fill(q);await page.locator('#send').click();
+      await page.locator('article:last-child .date-report').waitFor();
+    };
+    await dateAsk('total sewing balance of last sunday');
+    assert.equal(await page.locator('article:last-child .date-line').count(),4);
+    await page.locator('article:last-child input[type="date"]').fill('2026-12-27');
+    await page.locator('article:last-child .change-day button').click();
+    await page.locator('article:nth-child(2) .date-line').first().waitFor();
+    const lines=page.locator('article:last-child .date-value');
+    assert.deepEqual(await lines.allTextContents(),['Sewing balance · -18','Sewing balance · -8','Sewing balance · -10','No matching rows']);
+    await page.locator('article:last-child .inspect').nth(1).click();
+    assert.equal(await page.locator('article:last-child .date-source tr').count(),2);
+    assert.equal(await page.locator('article:last-child th').nth(1).textContent(),'SHIPMENT');
+    await dateAsk('What about packing?');
+    assert.match(await lines.nth(0).textContent(),/-11/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.locator('#change').click();
     await local('Factory.txt','The packing deadline is Friday. Cutting ends Monday.');
     assert.match(await question('When is the packing deadline?'),/Friday/);
     assert.match(await question('When is the sewing deadline?'),/Information not found/);
