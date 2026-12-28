@@ -196,3 +196,11 @@ Open **/rag** on the deployed Worker or select **Open private document chat** fr
 - No answer means no supported match in this selection. Review the selected range, try exact words or simplify the question. Inspect source rows before relying on totals. An answer may omit missing numeric values, which are counted as skipped.
 
 No new bindings, database migrations or subscription changes are required.
+
+### Date questions in /rag
+
+Ask “Total sewing balance of last Sunday” to compare **Ex Factory**, **Shipment**, **Sew Actual Date** and **PP Meeting Date** independently. Each result sums the saved balance for matching rows within the current file rules and row range. A row may match multiple fields, so avoid adding these results together. A historical balance as of a particular day requires a snapshot from that day.
+
+- “Last Sunday” means the preceding Sunday using the current date in India, including when today is Sunday. You can also ask about today, yesterday, another weekday such as last Monday, or a specific day such as 27/12/2026 or 2026-12-27.
+- Ask “Sewing balance for buyer 55UK on last Sunday” and then “What about packing?” to keep the buyer and date. Name one field explicitly to limit results, for example “Sewing balance by Shipment on 13 Dec 2026”.
+- Use **Check date** to try another day. Expand the row count to inspect the original source rows. The report distinguishes missing columns, invalid dates, no matches and genuine zero balances. Blank dates do not match.
