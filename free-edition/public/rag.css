@@ -119,3 +119,22 @@ dialog{padding:15px}
 .change-day{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .change-day input{width:auto;font-size:14px;background:#fff}
 @media(max-width:600px){.date-line{padding:10px;font-size:13px}.date-report>strong{font-size:20px}.date-line small{font-size:11px}}
+#build-form,#conditions{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin-top:12px}
+#conditions:empty{display:none}
+#conditions .row{border-top:1px solid var(--line);padding-top:8px}
+#plan-error{color:#933428}
+#use-model{flex-shrink:0}
+.report{border:1px solid var(--line);border-radius:16px;background:white;padding:16px;margin:10px 0}
+.report .answer{font-size:18px;font-weight:620;line-height:1.4;margin-top:0}
+.report small{margin:4px 0}
+.report .row,.retry{flex-wrap:wrap;align-items:center;margin:10px 0;gap:7px}
+.report .row select{max-width:100%;width:auto;font-size:13px}
+.report .grid{margin-top:12px;max-height:330px}
+.report .grid button{padding:3px 7px}
+.report .grid tr:hover{background:var(--wash)}
+.report .number{text-align:right;font-variant-numeric:tabular-nums}
+.retry{display:flex}
+#chat .source{flex-wrap:wrap;gap:6px}
+#chat .grow{margin-right:8px}
+#reset{white-space:normal}
+@media(max-width:640px){#chat .source .grow{flex-basis:calc(100% - 8px)}.toolbar{gap:4px;flex-wrap:wrap}#format{max-width:45%;font-size:12px}#use-model{font-size:12px;gap:2px}#reset{padding:4px;max-width:58px}#send{padding:6px}#builder .row label{flex-basis:120px}.report{padding:10px}.report .answer{font-size:16px}#conditions .row label{flex-basis:100%}#thread{min-height:130px}}
