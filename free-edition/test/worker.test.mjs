@@ -328,3 +328,22 @@ test('RAG uses one authenticated document and only returns verified source text'
   assert.equal((await ask('Packing')).usage.used,2);
   assert.equal((await f.req('/api/state')).data.chats.length,0);
 });
+
+test('AI spreadsheet interpretation accepts headings and question only, validates plans and honors the shared quota',async()=>{
+  const f=fixture('2'),plan={operation:'sum',column:1,group:0};
+  const ask=more=>f.req('/api/rag/plan','POST',{headings:['Buyer','Order Quantity'],question:'Volumes split by buyer',...more});
+  assert.equal((await ask()).status,401);
+  await f.login();
+  assert.equal((await ask({rows:[['private']]})).status,400);
+  assert.equal((await ask({headings:['  ']})).status,400);
+  assert.equal(f.env.AI.calls.length,0);
+  f.env.AI.run=async function(model,input){this.calls.push({input});return {response:JSON.stringify(plan)};};
+  const ok=await ask();
+  assert.equal(ok.status,200);assert.equal(ok.data.plan.column,1);
+  assert.equal(ok.data.usage.used,1);assert.equal(f.env.AI.calls[0].input.store,false);
+  assert.deepEqual(Object.keys(JSON.parse(f.env.AI.calls[0].input.messages[1].content)).sort(),['headings','question','todayIST']);
+  f.env.AI.run=async()=>({response:'{"operation":"sum","column":0,"code":"alert(1)"}'});
+  assert.equal((await ask()).data.plan,null);
+  assert.equal((await ask()).status,429);
+  assert.deepEqual((await f.req('/api/state')).data.chats,[]);
+});
