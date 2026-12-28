@@ -1,3 +1,6 @@
+import {renderReport,builder} from './reports.js';
+import {localPlan} from './questions.js';
+import {validatePlan} from './query-plan.js';
 import {parseFile,documentParts,splitDocument} from './imports.js';
 import {filterTable,headerRow,meetingFile,meetingRules,restoreTable,keyOf} from './file-chat.js';
 import {groundedTable,passages,textQuestion,groupFiles,missing} from './grounding.js';
@@ -15,7 +18,7 @@ for(const [i,art] of [...document.querySelectorAll('.art')].entries()){
   art.append(svg);
 }
 let active=null,sourceFile=null,raw=null,settings=null,context='',groups=[],epoch=0,busy=false,signed=false,usage;
-let toast;
+let toast,lastPlan=null;
 function status(message='',temporary=false){
   clearTimeout(toast);$('status').textContent=message;
   if(temporary)toast=setTimeout(()=>status(),5500);
@@ -25,10 +28,13 @@ function screen(id){
   $('tools').hidden=id==='login';
 }
 function newChat(){
-  context='';$('reset').hidden=true;$('question').value='';$('turns').replaceChildren();$('intro').hidden=false;
+  context='';lastPlan=null;$('reset').hidden=true;$('question').value='';$('turns').replaceChildren();$('intro').hidden=false;
 }
 function clearSource(){
-  active=sourceFile=raw=settings=null;newChat();$('file').value='';
+  active=sourceFile=raw=settings=null;newChat();
+  $('interpret').checked=false;$('builder').close();$('conditions').replaceChildren();
+  for(const id of ['measure','group','period-field'])$(id).replaceChildren();
+  $('build-form').onsubmit=$('more-filter').onclick=$('clear-plan').onclick=null;$('file').value='';
   for(const id of ['filename','scope','privacy','guide','selection','examples','fields','column','head','sheet','warning'])$(id).replaceChildren();
   $('values').value='';
 }
@@ -70,11 +76,11 @@ $('auth').onsubmit=e=>{
 $('out').onclick=()=>run(async()=>{await api('logout',{});signIn();});
 $('new').onclick=()=>{if(active){newChat();$('question').focus();}else $('pick').click();};
 $('change').onclick=()=>{clearSource();screen('welcome');};
-$('reset').onclick=()=>{context='';$('reset').hidden=true;$('question').focus();status('Next question starts without previous filters.',true);};
+$('reset').onclick=()=>{context='';lastPlan=null;$('reset').hidden=true;$('question').focus();status('Next question starts without previous filters.',true);};
 for(const close of document.querySelectorAll('.close'))close.onclick=()=>close.closest('dialog').close();
 for(const dialog of document.querySelectorAll('dialog'))dialog.oncancel=e=>{if(busy)e.preventDefault();};
 function footer(){
-  $('privacy').textContent=active.table?'Calculated from the selected rows on this device. No AI calls.':active.docId?
+  $('privacy').textContent=active.table?($('interpret').checked?'AI assist · Unfamiliar questions and headings go to Workers AI. Rows stay on device. '+Math.max(0,usage.limit-usage.used)+' attempts left.':'Local mode · Rows stay on this device. Enable AI assist to send unfamiliar questions and column headings only.'): active.docId?
     'Saved text · Workers AI can select a quote · '+Math.max(0,usage.limit-usage.used)+' AI calls left today. Direct matches work after the limit.':
     'Local text search · Only matching passages are shown. Your file stays on this device.';
 }
@@ -83,19 +89,23 @@ function openSource(next){
   $('filename').textContent=active.name;
   $('scope').textContent=active.scope;
   $('rules').hidden=!raw;
-  $('format').hidden=!active.table;
+  $('use-model').hidden=$('analyze').hidden=$('format').hidden=!active.table;
   $('examples').replaceChildren();
   const table=active.table;
   if(table){
     const types=table.rows[0].map(keyOf),order=types.indexOf('order');
     const hints=order>=0?['How many orders?']:[];
+    if(order>=0&&table.rows[0].some(v=>/^shipment$/i.test(v))){
+      const month=new Intl.DateTimeFormat('en-IN',{month:'long',timeZone:'Asia/Kolkata'}).format(new Date());
+      hints.push(month+' orders',month+' orders ready to ship');
+    }
     if(types.includes('sewBal')){
       hints.push('Total sewing balance');
       if(table.rows[0].some(v=>/^(EX FACTORY|SHIPMENT|SEW ACTUAL DATE|PP MEETING DATE)/i.test(v)))hints.push('Total sewing balance last Sunday');
     }
     if(order>=0&&table.rows[1][order])hints.push('Order '+table.rows[1][order]);
     if(!hints.length&&types.some(Boolean))hints.push('Production summary');
-    $('guide').textContent=types.some(Boolean)?'Check quantities, balances or individual orders. Ask “What about packing?” to continue with the same selection.':'Search for an exact name or value to see matching rows.';
+    $('guide').textContent=types.some(Boolean)?'Ask about orders, months, readiness or rankings. Use Analyze to choose any field.':'Search for an exact name or value to see matching rows.';
     for(const q of hints){const b=el('button',q);b.onclick=()=>ask(q);$('examples').append(b);}
   }else $('guide').textContent='Use words from the document to find matching passages and their sources.';
   $('question').placeholder=table?'Ask about the selected rows…':'Ask about the selected document…';
@@ -300,9 +310,58 @@ function dateReport(article,table,result,style){
   button.onclick=()=>{if(picker.value)ask(result.query.slice(0,-10)+picker.value);};
   change.append(picker,button);report.append(change);article.append(report);
 }
-function renderTable(article,q){
+function editPlan(plan){
+  if(!active?.table)return;
+  builder(()=>active.table,p=>ask('Custom calculation',p))(plan);
+}
+$('analyze').onclick=()=>editPlan(lastPlan||undefined);
+$('interpret').onchange=footer;
+function help(article,q,reason,canAsk){
+  article.append(el('div',reason,'answer'));
+  const tools=el('div',null,'retry'),edit=el('button','Choose fields','border');
+  edit.onclick=()=>editPlan(lastPlan||undefined);tools.append(edit);
+  if(canAsk&&usage.used<usage.limit){
+    const retry=el('button','Ask AI to interpret','border');
+    retry.onclick=()=>ask(q,null,true);tools.append(retry);
+    article.append(el('small','AI receives this question and the selected headings only. Uses one daily attempt.'));
+  }
+  article.append(tools);
+}
+async function renderTable(article,q,turn,manual,forceAI,progress){
   const {table}=active,style=$('format').value;
+  const show=(plan,mode)=>{
+    try{
+      renderReport({article,table,plan,style,mode,sourceRows:addRows,edit:editPlan,
+        remember:p=>{lastPlan=p;context='';$('reset').hidden=false;}});
+    }catch(e){help(article,q,e.message,false);}
+  };
+  const plan=manual||(!forceAI&&localPlan(table,q,lastPlan));
+  if(plan?.error){help(article,q,plan.error,false);return;}
+  if(plan){show(plan,manual?'Custom':'On device');return;}
   const result=groundedTable(table,q,context);
+  if(forceAI||(!result.groups&&!result.indices.length&&(result.message===missing||result.message.startsWith('Try “')))){
+    if(forceAI||$('interpret').checked){
+      progress.textContent='Interpreting your question with Workers AI. Calculations stay on this device…';
+      let data;
+      try{
+        data=await api('rag/plan',{question:q,headings:table.rows[0].map(h=>String(h).trim().slice(0,100))});
+      }catch(e){
+        if(turn===epoch)help(article,q,e.message+' You can still calculate on this device.',false);
+        return;
+      }
+      if(turn!==epoch)return;
+      if(data.usage)usage=data.usage;
+      footer();
+      const interpreted=validatePlan(data.plan,table.rows[0].length);
+      if(interpreted){show(interpreted,'AI interpretation · check filters');return;}
+      help(article,q,'I couldn’t verify a calculation for that question. Choose the fields or filters to run it locally.',false);
+    }else{
+      const exact=/^(?:order|buyer|po|design)\s+[\w.-]+[?!]?$/i.test(q)||/^\d+$/.test(q);
+      help(article,q,exact?missing+' Check the identifier and active file rules.':'I couldn’t match this wording to a calculation. Use Analyze for any selected column, or turn on AI assist for other wording.',true);
+    }
+    return;
+  }
+  lastPlan=null;
   if(result.groups){
     context=result.query;
     dateReport(article,table,result,style);
@@ -337,7 +396,7 @@ async function renderText(article,q,turn){
     article.append(el('div',item.text,'answer'),el('small',active.name+' · Passage '+item.number));
   }
 }
-function ask(q){
+function ask(q,manual=null,forceAI=false){
   q=q.trim();if(!q||!active||busy)return;
   run(async turn=>{
     $('intro').hidden=true;$('question').value='';
@@ -348,12 +407,12 @@ function ask(q){
     const progress=el('small','Checking the source…');article.append(progress);
     article.scrollIntoView({block:'start'});
     try{
-      if(active.table)renderTable(article,q);
+      if(active.table)await renderTable(article,q,turn,manual,forceAI,progress);
       else await renderText(article,q,turn);
     }catch(e){context='';article.append(el('div',e.message,'answer'));}
     finally{progress.remove();}
     if(turn!==epoch)return;
-    $('reset').hidden=!context;
+    $('reset').hidden=!context&&!lastPlan;
     article.scrollIntoView({block:'start'});$('question').focus({preventScroll:true});
   });
 }
