@@ -1,4 +1,5 @@
 // Shared by the Worker and the private local reader. Quotes always come from the source.
+import {dateAnswer} from './date-chat.js';
 import {answerTable,keyOf} from './file-chat.js';
 export const missing='Information not found in the uploaded documents.';
 export const groupPattern=/ · ([a-f0-9]{12})(R?) · (\d+) of (\d+)$/;
@@ -69,7 +70,9 @@ export function tableQuestion(input,prev=''){
   if(!subjects(stripped).length)parts.push(...subjects(prev));
   return parts.filter(Boolean).join(' ');
 }
-export function groundedTable(table,input,prev=''){
+export function groundedTable(table,input,prev='',now=Date.now()){
+  const dated=dateAnswer(table,input,prev,tableQuestion,now);
+  if(dated)return dated;
   const query=tableQuestion(input,prev);
   const head=table.rows[0],known=head.some(keyOf);
   const result=answerTable(table,query);
