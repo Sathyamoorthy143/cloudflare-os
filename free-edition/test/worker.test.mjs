@@ -347,3 +347,31 @@ test('AI spreadsheet interpretation accepts headings and question only, validate
   assert.equal((await ask()).status,429);
   assert.deepEqual((await f.req('/api/state')).data.chats,[]);
 });
+
+test('planner edits preserve task state, report/backup scopes are separate, and keys are revocable',async()=>{
+  const f=fixture();await f.login();
+  const t=(await f.req('/api/tasks','POST',{title:'Original',due:'2026-12-30'})).data.id;
+  assert.equal((await f.req('/api/tasks/'+t,'PATCH',{title:'Review report',due:'2026-12-31'})).status,200);
+  assert.equal((await f.req('/api/tasks/'+t,'PATCH',{due:'2026-02-30'})).status,400);
+  assert.equal((await f.req('/api/state')).data.tasks[0].title,'Review report');
+  await f.req('/api/notes','POST',{title:'Private note',body:'Keep in backup'});
+  assert.equal((await f.req('/api/productivity/report','GET',undefined,{noCookie:true})).status,401);
+  assert.deepEqual((await f.req('/api/productivity')).data.keys,[]);
+  const issue=async(kind,scope)=>(await f.req('/api/productivity','POST',{kind,scope,action:'rotate',token:TOKEN})).data.key;
+  const get=(kind,key)=>f.req('/api/productivity/'+kind,'GET',undefined,{noCookie:true,headers:{Authorization:'Bearer '+key}});
+  const counts=await issue('report','counts');
+  const r=await get('report',counts);assert.equal(r.status,200);assert.equal(r.data.counts.open,1);assert.equal(r.data.groups,undefined);
+  assert.equal((await get('backup',counts)).status,401);
+  const report=await issue('report','tasks');
+  assert.equal((await get('report',counts)).status,401);
+  const detailed=await get('report',report);
+  assert.equal(Object.values(detailed.data.groups).flat()[0].title,'Review report');
+  assert.doesNotMatch(JSON.stringify(detailed.data),/Private note|Keep in backup/);
+  const backup=await issue('backup','tasks-notes');
+  const saved=await get('backup',backup);assert.equal(saved.status,200);assert.equal(saved.data.notes[0].body,'Keep in backup');assert.equal(saved.data.tasks[0].due,'2026-12-31');assert.deepEqual(saved.data.documents,[]);
+  assert.equal((await get('report',backup)).status,401);
+  const workspace=await issue('backup','workspace');const full=await get('backup',workspace);assert.equal(full.status,200);assert.equal(full.data.version,3);assert.doesNotMatch(JSON.stringify(full.data),/orbit_report_|orbit_backup_|WORKSPACE_TOKEN/);
+  const status=await f.req('/api/productivity');assert.equal(status.data.keys.length,2);assert.doesNotMatch(JSON.stringify(status.data),/digest|orbit_report_|orbit_backup_/);
+  assert.equal((await f.req('/api/productivity','POST',{kind:'backup',action:'revoke',token:'wrong'})).status,403);
+  await f.req('/api/productivity','POST',{kind:'backup',action:'revoke',token:TOKEN});assert.equal((await get('backup',workspace)).status,401);
+});
