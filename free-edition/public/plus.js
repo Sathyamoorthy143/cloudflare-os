@@ -4,7 +4,7 @@ import {documentParts,parseFile,splitDocument,summarizeColumns} from '/imports.j
 import {prepareDrive,chooseDrive,resetDrive} from '/drive.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
-export function connectPlus({api,notice,el,button,empty,load,state,show}){
+export function connectPlus({api,notice,el,button,empty,load,state,show,documents}){
   let doc=null,parsed=null,plus=null,busy=false,driveReady=false,generation=0;
   let action,epochKey=0;
   function clearKey(){
@@ -69,8 +69,7 @@ export function connectPlus({api,notice,el,button,empty,load,state,show}){
     table.running=!!tag?.[2];
     if(parsed&&!confirm('Replace the local preview with this saved table?'))return;
     forgetFile();$('document-file').value='';
-    rules.chat(table,d.title.replace(groupPattern,'')+' · Saved selection');
-    $('file-chat').scrollIntoView({block:'center'});
+    await documents.open(table,d.title.replace(groupPattern,'')+' · Saved selection');
   });
   function showDocs(){
     const scope=$('doc-scope'),chosen=scope.value;
@@ -106,9 +105,15 @@ export function connectPlus({api,notice,el,button,empty,load,state,show}){
     showDocs();renderAutomation();
   }
   let workbook=null,driveSource=false;
-  const rules=connectRules({el,button,notice,showParsed,discard});
+  const rules=connectRules({el,notice,showParsed,discard,chat(table,title){
+    const ask=$('ask-selection');
+    ask.classList.remove('hidden');
+    ask.onclick=guarded(()=>documents.open(table,title));
+  }});
   function clearPreview(){rules.reset();}
   function discard(){
+    documents.discard();
+    $('ask-selection').classList.add('hidden');$('ask-selection').onclick=null;
     parsed=null;$('import-title').textContent=$('import-info').textContent='';
     for(const id of ['dashboard-sheet','dashboard-plan','dashboard-actual'])$(id).replaceChildren();
     for(const id of ['dash-plan','dash-actual','dash-percent','dash-gap','dashboard-summary'])$(id).textContent='—';
