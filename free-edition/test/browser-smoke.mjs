@@ -83,25 +83,30 @@ try{
     await page.locator('#doc-parse').click();
     await page.locator('#rule-report').getByText('2 kept',{exact:false}).waitFor();
     assert.doesNotMatch(await page.locator('#import-preview').textContent(),/private|secret|Remarks|CLOSED/);
-    const ask=async q=>{await page.locator('#file-input').fill(q);await page.locator('#file-form button').click();};
-    await ask('Total sewing balance for order 12019');
-    assert.match(await page.locator('#file-transcript .assistant').last().textContent(),/-25.*rows 3/);
-    await page.locator('#reply-format').selectOption('table');await ask('Buyer 55UK');
-    await page.locator('#file-transcript td').getByText('12019',{exact:true}).waitFor();
+    const panel=page.locator('#shared-doc-chat');
+    const ask=async q=>{
+      await panel.locator('#question').fill(q);await panel.locator('#send').click();
+      await panel.locator('#turns article:last-child .answer').first().waitFor();
+      return panel.locator('#turns article:last-child').textContent();
+    };
+    await page.locator('#ask-selection').click();
+    assert.match(await ask('Total sewing balance for order 12019'),/-25.*row[s]? 3/is);
+    await panel.locator('#format').selectOption('table');await ask('Buyer 55UK');
+    await panel.locator('#turns article:last-child td').getByText('12019',{exact:true}).first().waitFor();
     await page.setViewportSize({width:390,height:844});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
     await page.setViewportSize({width:1440,height:950});
-    await page.locator('#reply-format').selectOption('short');await ask('How many orders?');
-    assert.equal(await page.locator('#file-transcript .assistant').last().locator('details').count(),0);
+    await panel.locator('#format').selectOption('short');await ask('How many orders?');
+    assert.equal(await panel.locator('#turns article:last-child details').count(),0);
     await page.locator('#rule-edit summary').click();await page.locator('#remember-rules').click();
     await page.locator('#columns-none').click();
     assert.equal(await page.locator('#doc-save').isVisible(),false);
-    assert.equal(await page.locator('#file-transcript').textContent(),'');
+    assert.equal(await panel.locator('#turns').textContent(),'');
     await page.locator('#reuse-rules').click();await page.locator('#doc-save').click();
     await page.locator('#documents-list').getByText('Overall Meeting.csv',{exact:false}).click();
-    await page.locator('#open-table').click();await page.locator('#file-source').getByText('Saved selection',{exact:false}).waitFor();
+    await page.locator('#open-table').click();await panel.locator('#filename').getByText('Saved selection',{exact:false}).waitFor();
     await ask('Total PO qty');
-    assert.match(await page.locator('#file-transcript .assistant').last().textContent(),/600/);
+    assert.match(await panel.locator('#turns article:last-child').textContent(),/600/);
     assert.doesNotMatch(db.prepare("SELECT body FROM document_chunks WHERE body LIKE '%55UK%'").get().body,/private|secret|Remarks|CLOSED/);
     await page.locator('#document-file').setInputFiles({name:'Workbook.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:sampleXlsx()});
     await page.locator('#doc-parse').click();await page.locator('#import-preview').getByText('600 | 550',{exact:false}).waitFor();
@@ -140,8 +145,41 @@ try{
     await page.evaluate(()=>location.hash='gpu/1798430400/3600/7200/7500/1/0/0/0/0');
     await page.locator('#gpu-report').getByText('Colab · Running at report time').waitFor();
     assert.equal(await page.locator('#gpu-report progress').count(),6);
+    // A fresh visit via the all-zero email snapshot opens the same authenticated chat.
+    const snapshot='#gpu/1798440945/0/0/0/0/0/0/0/0';
+    await page.goto('http://127.0.0.1:'+server.address().port+'/'+snapshot);
+    await page.reload();
+    await page.locator('#gpu-report + #shared-doc-chat #welcome').waitFor();
+    assert.deepEqual(await page.locator('#gpu-report progress').evaluateAll(nodes=>nodes.map(x=>x.value)),[0,0,0,0,0,0]);
+    await page.locator('#gpu-report button').click();
+    assert.equal(new URL(page.url()).hash,snapshot);
+    if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/gpu.png'});
+    await panel.locator('#library').click();
+    await panel.locator('#documents button').filter({hasText:'Overall Meeting.csv'}).click();
+    assert.match(await ask('Total PO quantity'),/600/);
+    await panel.locator('#analyze').click();await panel.locator('#builder[open]').waitFor();
+    await page.keyboard.press('Escape');
+    await panel.locator('#change').click();
+    const year=new Date(Date.now()+330*60000).getUTCFullYear();
+    const data=['CURRENT STATUS,ORDER NO,SHIPMENT,PO QTY,SHIPPED QTY,GOODS READY DATE',
+      'RUNNING,201,01/12/'+year+',50,10,28/11/'+year,
+      'RUNNING,202,04/12/'+year+',200,200,01/12/'+year,
+      'RUNNING,203,05/12/'+year+',5,0,'].join('\n');
+    await panel.locator('#file').setInputFiles({name:'Overall Meeting.csv',mimeType:'text/csv',buffer:Buffer.from(data)});
+    assert.match(await ask('december month order ready to ship'),/1 order · 1 matching row/);
+    assert.equal(await panel.locator('#interpret').isChecked(),false);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.locator('button[data-view="documents"]').click();
+    await page.locator('#view-documents #shared-doc-chat #chat').waitFor();
+    assert.match(await panel.locator('#turns').textContent(),/1 order · 1 matching row/);
+    assert.match(await ask('december order'),/3 orders · 3 matching rows/);
+    await page.locator('button[data-view="automation"]').click();
+    await page.locator('#gpu-report + #shared-doc-chat #chat').waitFor();
+    assert.equal(await panel.locator('#turns article').count(),2);
     await page.evaluate(()=>location.hash='');
+    await panel.waitFor({state:'hidden'});
     await page.locator('#logout').click();await page.locator('#login:not(.hidden)').waitFor();
+    assert.equal(await panel.locator('#turns').count(),0);
     // Private /rag view with its own sign-in, no general workspace data or remote local-file requests.
     await page.goto('http://127.0.0.1:'+server.address().port+'/rag');
     await page.locator('#login').waitFor();
