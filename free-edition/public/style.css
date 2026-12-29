@@ -66,3 +66,21 @@ summary{cursor:pointer;font-weight:600}.login{background:radial-gradient(ellipse
 #shared-doc-chat:focus-visible{outline:2px solid #24715c}
 #gpu-report .panel-head{flex-wrap:wrap}
 
+.planner-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.planner-stats button{min-width:0;text-align:left;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:7px}
+.planner-stats strong{font-size:26px;font-weight:650;line-height:1.15;color:var(--ink)}
+.planner-stats [data-task-filter=overdue] strong{color:#a54132}
+.planner-stats button[aria-pressed=true]{border-color:#408573;background:#e8f3ee;color:#17463b}
+.planner-progress{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+.planner-progress small{display:block;margin-top:4px}
+.planner-progress progress{width:100%;height:11px;accent-color:#38846e}
+.planner-controls{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.planner-controls input{flex:1;min-width:140px}
+.planner-controls select{max-width:100%;width:auto}
+.task-status{font-weight:600;color:#276b58}
+.task-status.overdue{color:#a54132}
+.task-status.today{color:#926016}
+.planner-integration-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.planner-integration-grid>div{display:grid;gap:9px;border:1px solid var(--line);padding:14px;border-radius:12px;min-width:0}
+.planner-integration-grid code{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+@media(max-width:720px){.planner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.planner-progress,.planner-integration-grid{grid-template-columns:1fr}.planner-stats button{padding:12px}.planner-stats strong{font-size:22px}}
