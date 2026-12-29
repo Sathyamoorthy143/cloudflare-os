@@ -181,9 +181,15 @@ In **Documents**, choose an XLSX or CSV and select **Extract & preview**. For a 
 
 Use **Choose columns and filter rows** to edit the preset, or apply it manually to another sheet. Rules can keep or omit exact comma-separated values from one column. Changing a rule clears the old preview and chat. Select **Apply rules** to review the counts. Optionally save one set of settings locally and reload it on matching headers.
 
-In **Ask your spreadsheet**, try “How many orders?”, “Total sewing balance for buyer 55UK”, “Order 12019” or “Sewing pending for order 12019”. Choose totals with source rows, a paginated table, or a short answer. Local chat uses a bounded set of question patterns and computes over the current selection. Balances keep the sign in the workbook. Pending sums positive differences between PO and completed quantities per row and reports skipped missing pairs. Check skipped counts before using totals.
+Select **Ask about these rows** to use the filtered preview in Document chat. Try “How many orders?”, “Total sewing balance for buyer 55UK”, “Order 12019” or “Sewing pending for order 12019”. Choose totals with source rows, a paginated table, or a short answer. Local chat computes over the current selection. Use **Analyze** to specify fields and filters. Balances keep the sign in the workbook. Pending sums positive differences between PO and completed quantities per row and reports skipped missing pairs. Check skipped counts before using totals.
 
-The local conversation uses no model calls. Only **Save to knowledge library** uploads the filtered preview to D1. For tables saved with rules, select a saved part and **Chat with rows** to reload the group. All parts must be present. Older library copies remain as originally imported. In **AI assistant**, enable indexed documents and select a specific document or part for a focused question. AI uses up to three matching excerpts per request, with fresh context each time. Use spreadsheet chat for complete totals. Search is lexical and does not train a model.
+Spreadsheet calculations run locally. Optional AI assist can interpret a question and selected column headings. Only **Save to knowledge library** uploads the filtered preview to D1. For tables saved with rules, select a saved part and **Chat with rows** to reload the group. All parts must be present. Older library copies remain as originally imported. In **AI assistant**, enable indexed documents and select a specific document or part for a focused question. AI uses up to three matching excerpts per request, with fresh context each time. Use spreadsheet chat for complete totals. Search is lexical and does not train a model.
+
+## Document chat in Orbit and GPU email links
+
+Open a GPU usage link from an email and sign in to Orbit. Select **Document chat ↓** in the report or scroll directly below the personal budgets. The six usage bars still show the snapshot from the email. The link contains no document identifiers or file data.
+
+**Documents** and the GPU report share one chat in the same tab. Switching between them keeps the current file, filters and conversation. **Open a file** reads a fresh local file. **Saved documents** reads the existing Orbit library. For imports, **Ask about these rows** opens the filtered preview without saving it. Changing import rules clears a conversation based on that preview. Refreshing, signing out or opening a separate tab requires selecting the source again.
 
 ## Private document chat at /rag
 
