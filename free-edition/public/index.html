@@ -100,7 +100,8 @@
       <article class="panel"><form id="task-form" class="task-form"><input id="task-title" required maxlength="180" placeholder="Add a task" aria-label="New task"><input id="task-date" type="date" aria-label="Due date"><button type="submit" class="primary">+ Add task</button></form><div id="tasks-list" class="list"></div></article>
     </section>
       <section id="view-documents" class="view hidden">
-      <div class="section-head"><div><h2>Document library</h2><a href="/rag">Open private document chat ↗</a><p>Choose the rows and fields to keep. Ask questions locally or save the preview for AI chat.</p></div></div>
+      <div id="document-heading" class="section-head"><h2>Document library</h2><a href="/rag" target="_blank" rel="noopener">Open private document chat ↗</a></div>
+      <section id="shared-doc-chat" tabindex="-1" aria-label="Document chat"></section>
       <article class="panel form"><h2>Import a file</h2><p class="muted">XLSX up to 32 MB · TXT, MD, JSON, CSV, TSV and text PDF up to 8 MB. Select Excel rows before saving. Large text selections are split automatically. Scanned PDFs need OCR.</p><label for="document-file">Choose a local file</label><input id="document-file" type="file" accept=".txt,.md,.json,.csv,.tsv,.xlsx,.pdf"><button type="button" id="doc-parse" class="secondary">Extract &amp; preview</button>
       <details><summary>Import selected files from Google Drive</summary><p class="muted">Optional, uses Google Picker with per-file consent. Set up a Google Cloud web OAuth client, restricted API key and project number. Only selected files are downloaded; OAuth tokens stay in memory.</p><div class="form"><label>OAuth client ID<input id="drive-client" placeholder="…apps.googleusercontent.com"></label><label>Restricted API key<input id="drive-key" type="password" autocomplete="off"></label><label>Google Cloud project number<input id="drive-project" inputmode="numeric"></label><button type="button" class="secondary" id="drive-prepare">Load Google Picker</button><button type="button" class="primary hidden" id="drive-choose">Choose one Drive file</button></div></details>
       <div id="workbook-controls" class="form hidden">
@@ -130,16 +131,7 @@
         </details>
         <div id="rule-report" role="status"></div>
       </fieldset>
-      <article id="file-chat" class="panel hidden">
-        <div class="panel-head"><div><p class="eyebrow">LOCAL · NO AI CALLS</p><h2>Ask your spreadsheet</h2><small id="file-source"></small></div><button class="link" type="button" id="file-clear">Clear</button></div>
-        <div id="file-transcript" role="log" aria-live="polite"></div>
-        <div class="action-row" id="file-suggestions"></div>
-        <form id="file-form" class="form">
-          <div class="action-row"><label for="reply-format">Answer style</label><select id="reply-format"><option value="source">Totals + source rows</option><option value="table">Detailed table</option><option value="short">Short answer</option></select></div>
-          <div class="inline-form"><input id="file-input" required maxlength="200" aria-label="Ask your spreadsheet" placeholder="Total sewing balance for buyer 55UK"><button class="primary" type="submit">Ask ↑</button></div>
-        </form>
-        <small>Ask about an order, buyer or design, count rows, or total a production field. Balances keep the saved sign. Pending uses positive PO shortfalls per row. Blank quantities are skipped.</small>
-      </article>
+      <button id="ask-selection" class="secondary hidden" type="button">Ask about these rows ↑</button>
       <div id="import-preview-wrap" class="hidden form"><h3 id="import-title"></h3><small id="import-info"></small><details open><summary>Review the data to save</summary><pre id="import-preview" class="preview-text"></pre></details><div class="action-row"><button class="primary" id="doc-save" type="button">Save to knowledge library</button><button class="secondary" data-jump="dashboard">Open analytics</button></div><small id="import-status" role="status"></small></div></article>
       <article class="panel form"><h2>Search document excerpts</h2><form id="doc-search-form" class="inline-form"><input id="doc-search" aria-label="Search document text" placeholder="Keywords, order number, procedure…" required maxlength="200"><button class="primary">Search</button></form><div id="doc-results" class="list"></div></article>
       <div class="notes-layout"><article class="panel"><h2>Indexed documents</h2><div id="documents-list" class="list"></div></article><article class="panel"><div class="panel-head"><h2 id="doc-detail-title">Select a document</h2><button type="button" id="open-table" class="secondary small hidden">Chat with rows</button><button id="doc-delete" class="danger small hidden">Delete</button></div><pre id="doc-content" class="preview-text"></pre></article></div>
