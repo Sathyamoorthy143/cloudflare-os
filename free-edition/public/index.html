@@ -96,8 +96,16 @@
       </div>
     </section>
     <section id="view-tasks" class="view hidden">
-      <div class="section-head"><div><h2>Task board</h2><p>Keep track of your upcoming work.</p></div></div>
-      <article class="panel"><form id="task-form" class="task-form"><input id="task-title" required maxlength="180" placeholder="Add a task" aria-label="New task"><input id="task-date" type="date" aria-label="Due date"><button type="submit" class="primary">+ Add task</button></form><div id="tasks-list" class="list"></div></article>
+      <div class="section-head"><div><h2>Daily planner</h2><p id="planner-day"></p></div><button data-jump="automation" class="secondary small">Email &amp; backups</button></div>
+      <div class="planner-stats" id="planner-stats">
+        <button data-task-filter="overdue"><small>Overdue</small><strong id="plan-overdue">0</strong></button>
+        <button data-task-filter="today"><small>Due today</small><strong id="plan-today">0</strong></button>
+        <button data-task-filter="upcoming"><small>Upcoming</small><strong id="plan-upcoming">0</strong></button>
+        <button data-task-filter="unscheduled"><small>No due date</small><strong id="plan-unscheduled">0</strong></button>
+        <button data-task-filter="completed"><small>Completed</small><strong id="plan-completed">0</strong></button>
+      </div>
+      <article class="panel planner-progress"><div><strong id="plan-progress-title">Task progress</strong><small id="plan-progress-sub"></small></div><progress id="plan-progress" max="100" value="0" aria-label="All task completion"></progress></article>
+      <article class="panel"><form id="task-form" class="task-form"><input id="task-title" required maxlength="180" placeholder="Add a task" aria-label="New task"><input id="task-date" type="date" aria-label="Due date"><button type="submit" class="primary">+ Add task</button></form><div class="planner-controls"><input id="task-search" type="search" placeholder="Find a task…" aria-label="Search tasks"><select id="task-filter" aria-label="Filter tasks"><option value="open">Open tasks</option><option value="all">All tasks</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="upcoming">Upcoming</option><option value="unscheduled">No due date</option><option value="completed">Completed</option></select></div><div id="tasks-list" class="list"></div></article>
     </section>
       <section id="view-documents" class="view hidden">
       <div id="document-heading" class="section-head"><h2>Document library</h2><a href="/rag" target="_blank" rel="noopener">Open private document chat ↗</a></div>
@@ -147,6 +155,15 @@
       <div class="section-head"><div><h2>Daily automation</h2><p>At 9 AM IST, Orbit counts open tasks and those due today or overdue. Save preferences first. Run now uses today’s single run. No AI or notebook is required.</p></div></div>
       <div class="stats two-stats"><article><span>Open tasks</span><strong id="auto-open">0</strong></article><article><span>Due or overdue today</span><strong id="auto-due">0</strong></article></div>
       <article class="panel form"><h2>Preferences</h2><label class="checkbox"><input id="auto-enabled" type="checkbox"> Enable daily digest</label><label class="checkbox"><input id="auto-telegram" type="checkbox"> Send only aggregate counts to configured Telegram chat</label><p id="telegram-status" class="muted"></p><div class="action-row"><button id="auto-save" type="button" class="primary">Save preferences</button><button id="automation-run" type="button" class="secondary">Run now</button></div></article>
+      <article id="productivity-panel" class="panel form"><div class="panel-head"><div><h2>Personal productivity integrations</h2><small>Connect n8n to your workspace with dedicated read-only keys.</small></div></div>
+        <div class="planner-integration-grid">
+          <div><strong>Daily email</strong><p class="muted">09:00 and 17:30 IST, Mon–Sat via n8n. Configure your recipient in n8n. No mail is sent by Orbit itself.</p><label>Report data<select id="report-scope"><option value="tasks">Task titles and due dates</option><option value="counts">Counts only</option></select></label><small id="report-key-status">Checking…</small><div class="action-row"><button type="button" class="secondary" id="report-key">Create report key</button><button type="button" class="link hidden" id="report-revoke">Revoke</button></div><code id="report-url"></code></div>
+          <div><strong>Secondary backup</strong><p class="muted">D1 stays primary. A scheduled job can upload snapshots to private Drive and index them in Supabase.</p><label>Backup data<select id="backup-scope"><option value="workspace">All saved workspace data</option><option value="tasks-notes">Tasks and notes only</option></select></label><small id="backup-key-status">Checking…</small><div class="action-row"><button type="button" class="secondary" id="backup-key">Create backup key</button><button type="button" class="link hidden" id="backup-revoke">Revoke</button></div><code id="backup-url"></code></div>
+        </div>
+        <form id="productivity-key-form" class="form hidden"><p id="productivity-key-prompt"></p><label>Confirm workspace access token<input type="password" id="productivity-proof" required autocomplete="off"></label><div class="action-row"><button class="primary" type="submit" id="productivity-confirm">Confirm</button><button type="button" class="secondary" id="productivity-cancel">Cancel</button></div></form>
+        <div id="productivity-key-result" class="hidden form"><label>Copy this bearer value into the matching private n8n Header Auth credential (shown once)<input id="productivity-key-value" type="password" readonly autocomplete="off"></label><div class="action-row"><button id="productivity-copy" type="button" class="secondary">Copy value</button><button id="productivity-close" type="button" class="link">Dismiss</button></div></div>
+        <small>Keys only allow their chosen read scope. Backups contain saved records and indexed excerpts, never workspace credentials or local unsaved files. No automatic data deletion.</small>
+      </article>
       <article class="panel"><h2>Recent runs</h2><div id="auto-history" class="list"></div></article>
     </section>
     <section id="view-settings" class="view hidden">
