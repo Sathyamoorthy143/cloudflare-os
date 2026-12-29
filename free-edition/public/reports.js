@@ -1,6 +1,5 @@
 import {analyze,columns,dates,fmt} from './analytics.js';
 import {comparisons,operations,statuses,validatePlan} from './query-plan.js';
-const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 const action=(label,fn,cls='border')=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;};
 const names={all:'All matching orders',ready:'Ready to ship',open:'Not fully shipped',shipped:'Fully shipped',partial:'Partly shipped',overdue:'Overdue',eq:'equals',neq:'does not equal',contains:'contains',gt:'>',gte:'≥',lt:'<',lte:'≤',blank:'is blank',filled:'is filled'};
@@ -12,7 +11,8 @@ function fields(sel,head,chosen,empty='None'){
   sel.value=chosen??'';
 }
 const id=sel=>sel.value===''?null:Number(sel.value);
-export function builder(source,submit){
+export function builder(source,submit,root=document){
+  const $=id=>root.getElementById(id);
   const table=source(),head=table.rows[0],c=columns(head);
   function condition(f={column:0,op:'eq'}){
     if($('conditions').children.length>=8)return;
