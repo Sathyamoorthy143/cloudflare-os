@@ -39,6 +39,16 @@ try{
     await page.locator('#task-title').fill('Publish daily report');
     await page.getByRole('button',{name:'+ Add task'}).click();
     await page.locator('#tasks-list').getByText('Publish daily report').waitFor();
+    assert.equal(await page.locator('#plan-unscheduled').textContent(),'1');
+    await page.locator('#task-search').fill('not a match');
+    assert.equal(await page.locator('#tasks-list').getByText('Publish daily report').count(),0);
+    await page.locator('#task-search').fill('');
+    await page.locator('#tasks-list').getByText('Publish daily report').waitFor();
+    await page.locator('button[data-task-filter="completed"]').click();
+    assert.equal(await page.locator('#tasks-list').getByText('Publish daily report').count(),0);
+    await page.locator('#task-filter').selectOption('open');
+    await page.locator('#tasks-list').getByText('Publish daily report').waitFor();
+
     await page.locator('button[data-view="gadgets"]').click();
     await page.locator('#gadget-type').selectOption('document');
     await page.locator('#gadget-name').fill('Test document');
@@ -126,7 +136,14 @@ try{
     await page.locator('#import-preview').getByText('850 | | 810',{exact:false}).waitFor();
     await page.locator('#document-file').setInputFiles({name:'Reference.pdf',mimeType:'application/pdf',buffer:samplePDF()});
     await page.locator('#doc-parse').click();await page.locator('#import-preview').getByText('Orbit PDF test',{exact:false}).waitFor();
-    await page.locator('button[data-view="automation"]').click();await page.locator('#automation-run').click();await page.locator('#auto-history').getByText('recorded',{exact:true}).waitFor();
+    await page.locator('button[data-view="automation"]').click();
+    await page.locator('#report-key-status').getByText('No key configured',{exact:true}).waitFor();
+    await page.locator('#report-key').click();await page.locator('#productivity-proof').fill(env.WORKSPACE_TOKEN);
+    await page.locator('#productivity-confirm').click();await page.locator('#productivity-key-result:not(.hidden)').waitFor();
+    assert.match(await page.locator('#productivity-key-value').inputValue(),/^Bearer orbit_report_/);
+    await page.locator('#productivity-close').click();
+    assert.equal(await page.locator('#productivity-key-value').inputValue(),'');
+    await page.locator('#automation-run').click();await page.locator('#auto-history').getByText('recorded',{exact:true}).waitFor();
     await page.locator('button[data-view="settings"]').click();
     await page.locator("#issue-key").click();await page.locator("#owner-proof").fill(env.WORKSPACE_TOKEN);await page.locator("#confirm-key").click();
     await page.locator("#key-result:not(.hidden)").waitFor();assert.match(await page.locator("#key-value").inputValue(),/^Authorization: Bearer orbit_rw_/);
