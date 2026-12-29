@@ -1,4 +1,5 @@
 import {connectGadgets} from '/gadgets.js';
+import {documentChat} from '/document-chat.js';
 import {connectPlus} from '/plus.js';
 const $=id=>document.getElementById(id);
 const login=$('login'),workspace=$('workspace');
@@ -6,7 +7,7 @@ const state={notes:[],tasks:[],chats:[],gadgets:[],usage:{used:0,limit:5},chat:n
 let sending=false,noticeTimer;
 function el(tag,cls,text){const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x;}
 function notice(message,error=false){const n=$('notice');n.textContent=message;n.classList.toggle('is-error',error);n.classList.remove('hidden');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.classList.add('hidden'),8000);}
-function signIn(message=''){$('studio-code').value='';$('gpu-report').replaceChildren();clearNotebook();$('notebook-mode').checked=false;notebookMode();workspace.classList.add('hidden');login.classList.remove('hidden');$('login-error').textContent=message;state.notes=[];state.tasks=[];state.chats=[];state.gadgets=[];state.messages=[];gadgetUI.reset();plusUI.reset();state.chat=null;state.note=null;$('messages').replaceChildren();$('notes-list').replaceChildren();$('tasks-list').replaceChildren();$('note-title').value='';$('note-body').value='';$('prompt').value='';}
+function signIn(message=''){documents.reset();$('studio-code').value='';$('gpu-report').replaceChildren();clearNotebook();$('notebook-mode').checked=false;notebookMode();workspace.classList.add('hidden');login.classList.remove('hidden');$('login-error').textContent=message;state.notes=[];state.tasks=[];state.chats=[];state.gadgets=[];state.messages=[];gadgetUI.reset();plusUI.reset();state.chat=null;state.note=null;$('messages').replaceChildren();$('notes-list').replaceChildren();$('tasks-list').replaceChildren();$('note-title').value='';$('note-body').value='';$('prompt').value='';}
 async function api(path,method='GET',payload){
   const opts={method,credentials:'same-origin',headers:{}};
   if(payload!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(payload);}
@@ -15,7 +16,7 @@ async function api(path,method='GET',payload){
   if(!response.ok){if(response.status===401&&path!=='/login')signIn('Session expired. Sign in again.');throw Error(data.error||'Request failed.');}return data;
 }
 $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'long'});
-function show(view){if(view==='settings')studioState().catch(e=>notice(e.message,true));if(view!=='settings')plusUI.clearKey();state.view=view;for(const item of document.querySelectorAll('.view'))item.classList.toggle('hidden',item.id!=='view-'+view);for(const item of document.querySelectorAll('[data-view]'))item.classList.toggle('active',item.dataset.view===view);$('page-title').textContent={home:'Overview',chat:'AI assistant',notes:'Knowledge',tasks:'Tasks',gadgets:'Gadget studio',documents:'Documents',dashboard:'Analytics',automation:'Automation',settings:'Backup & integrations'}[view];if(['documents','automation','settings'].includes(view))plusUI.refresh().catch(e=>notice(e.message,true));}
+function show(view){if(view==='settings')studioState().catch(e=>notice(e.message,true));if(view!=='settings')plusUI.clearKey();state.view=view;documents.place(view);for(const item of document.querySelectorAll('.view'))item.classList.toggle('hidden',item.id!=='view-'+view);for(const item of document.querySelectorAll('[data-view]'))item.classList.toggle('active',item.dataset.view===view);$('page-title').textContent={home:'Overview',chat:'AI assistant',notes:'Knowledge',tasks:'Tasks',gadgets:'Gadget studio',documents:'Documents',dashboard:'Analytics',automation:'Automation',settings:'Backup & integrations'}[view];if(['documents','automation','settings'].includes(view))plusUI.refresh().catch(e=>notice(e.message,true));}
 function empty(parent,text){parent.replaceChildren(el('p','empty',text));}
 function date(s){return s?new Date(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';}
 function renderUsage(){const {used,limit}=state.usage;$('side-usage').textContent=used+' / '+limit;$('meter-fill').style.width=Math.min(100,used/limit*100)+'%';$('usage-count').textContent=used+'/'+limit;const external=$('notebook-mode').checked;
@@ -97,7 +98,11 @@ $('delete-note').addEventListener('click',async()=>{if(!state.note||!confirm('De
 $('task-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/tasks','POST',{title:$('task-title').value,due:$('task-date').value});e.target.reset();await load();}catch(err){notice(err.message,true);}});
 $('export').addEventListener('click',()=>plusUI.backup().catch(e=>notice(e.message,true)));
 const gadgetUI=connectGadgets({state,api,notice,load,el,button,empty});
-const plusUI=connectPlus({state,api,notice,load,el,button,empty,show});
+const documents=documentChat({
+  usage:()=>state.usage,onUsage:value=>{state.usage=value;renderUsage();},
+  onExpire:signIn,checkSession:()=>api('/session').catch(e=>notice(e.message,true))
+});
+const plusUI=connectPlus({documents,state,api,notice,load,el,button,empty,show});
 (async()=>{try{await api('/session');await enter();}catch(e){signIn(e.message==='Sign in required.'?'':e.message);}})();
 
 // Email links carry a snapshot of elapsed seconds in the fragment. Never
@@ -105,7 +110,8 @@ const plusUI=connectPlus({state,api,notice,load,el,button,empty,show});
 function showGpuReport(){
   const card=$('gpu-report');
   card.replaceChildren();card.classList.add('hidden');
-  if(!location.hash.startsWith('#gpu/')||workspace.classList.contains('hidden'))return;
+  if(workspace.classList.contains('hidden'))return;
+  if(!location.hash.startsWith('#gpu/')){documents.place(state.view);return;}
   show('automation');
   card.classList.remove('hidden');
   const fields=location.hash.slice(5).split('/');
@@ -114,7 +120,9 @@ function showGpuReport(){
   }
   const numbers=fields.map(Number);
   const timestamp=new Date(numbers[0]*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
-  card.append(el('p','eyebrow','EMAIL SNAPSHOT · '+timestamp+' IST'),el('h2','','GPU usage · personal budgets'));
+  const heading=el('div','panel-head');
+  heading.append(el('h2','','GPU usage · personal budgets'),button('Document chat ↓','secondary',documents.focus));
+  card.append(el('p','eyebrow','EMAIL SNAPSHOT · '+timestamp+' IST'),heading);
   const grid=el('div','split');
   for(const [name,start] of [['Colab',1],['Kaggle',5]]){
     const section=el('div','gpu-section');
