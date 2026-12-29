@@ -61,18 +61,8 @@ summary{cursor:pointer;font-weight:600}.login{background:radial-gradient(ellipse
 #rule-columns{max-height:245px;overflow:auto;padding:10px;background:white;border:1px solid var(--line);border-radius:10px}
 #rule-columns input{flex:none}
 #rule-report{color:#265846;font-size:13px}
-#file-chat{min-width:0;border-color:#bddbd0;background:linear-gradient(155deg,#fbfffd,#fff 65%)}
-#file-chat small,#file-chat h2,#import-title{overflow-wrap:anywhere}
-#file-chat .eyebrow{color:#28735d;margin:0 0 4px}
-#file-transcript{display:flex;flex-direction:column;gap:10px;max-height:510px;overflow:auto}
-#file-suggestions{margin-top:10px}
-#reply-format{width:auto;max-width:100%}
-#file-form{margin-bottom:8px}
-#file-transcript details{white-space:normal;margin-top:8px}
-.file-table{overflow:auto;max-height:310px;margin:8px 0;background:white}
-.file-table table{width:max-content;font-size:12px;white-space:nowrap;border-collapse:collapse}
-.file-table th,.file-table td{padding:6px 10px;border:1px solid var(--line);max-width:280px;overflow-wrap:anywhere;white-space:normal}
-.file-table th{position:sticky;top:0;background:#e4f1ea}
-.file-table tr:nth-child(even){background:#f7faf9}
-#file-source{max-width:100%}
-@media(max-width:600px){#file-chat .inline-form{display:grid;grid-template-columns:minmax(0,1fr) auto}#file-chat .message{max-width:100%}#file-chat{padding:10px}#file-chat .panel-head{flex-wrap:wrap}}
+#import-title{overflow-wrap:anywhere}
+#shared-doc-chat{min-width:0;border:1px solid #cbddd2;border-radius:16px;overflow:hidden;box-shadow:var(--shadow);scroll-margin-block:12px}
+#shared-doc-chat:focus-visible{outline:2px solid #24715c}
+#gpu-report .panel-head{flex-wrap:wrap}
+
