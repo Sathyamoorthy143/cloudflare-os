@@ -1,16 +1,11 @@
-import {answerTable,filterTable,headerRow,meetingFile,meetingRules,tableIndex,tablePreview,keyOf} from './file-chat.js';
+import {filterTable,headerRow,meetingFile,meetingRules,tableIndex,tablePreview} from './file-chat.js';
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-IN');
 const key='orbit-file-rules-v1';
-export function connectRules({el,button,notice,showParsed,discard}){
-  let source,sheet,active,sourceLabel;
+export function connectRules({el,notice,showParsed,discard,chat}){
+  let source,sheet;
   const columns=()=>$('rule-columns').querySelectorAll('input');
-  function clearChat(){
-    $('file-input').value='';$('file-transcript').replaceChildren();
-  }
   function invalidate(){
-    active=null;clearChat();discard();
-    $('file-source').textContent='';$('file-suggestions').replaceChildren();
-    $('file-chat').classList.add('hidden');
+    discard();
     $('rule-report').textContent='Apply your rules to preview the new selection.';
   }
   function reset(){
@@ -94,53 +89,5 @@ export function connectRules({el,button,notice,showParsed,discard}){
     fill(saved.rules);apply();
   });
   $('forget-rules').onclick=()=>{localStorage.removeItem(key);notice('Saved rules removed.');};
-  function chat(result,title){
-    clearChat();active=result;sourceLabel=title+' · '+result.name+' · '+fmt(result.rows.length-1)+' rows';
-    $('file-chat').classList.remove('hidden');$('file-source').textContent=sourceLabel;
-    const prompts=['How many orders?','Production summary'];
-    if(result.rows[0].some(v=>keyOf(v)==='sewBal'))prompts.push('Total sewing balance');
-    const i=result.rows[0].findIndex(v=>keyOf(v)==='order');
-    if(i>=0&&result.rows[1][i])prompts.push('Order '+result.rows[1][i]);
-    $('file-suggestions').replaceChildren(...prompts.map(q=>button(q,'secondary small',()=>ask(q))));
-  }
-  function displayTable(container,indices,table){
-    let position=0;
-    const scroller=el('div','file-table'),grid=el('table'),more=button('Next 50 rows','link',()=>{position+=50;render();});
-    function render(){
-      grid.replaceChildren();
-      for(const i of [0,...indices.slice(position,position+50)]){
-        const row=el('tr'),tag=i?'td':'th';
-        row.append(el(tag,'',i?table.rowNumbers[i]:'Row'));
-        for(const v of table.rows[i])row.append(el(tag,'',v??''));
-        grid.append(row);
-      }
-      label.textContent=fmt(position+1)+'–'+fmt(Math.min(position+50,indices.length))+' of '+fmt(indices.length);
-      prev.disabled=!position;more.disabled=position+50>=indices.length;scroller.scrollTop=0;
-    }
-    const prev=button('Previous','link',()=>{position-=50;render();}),label=el('small');
-    const nav=el('div','action-row');nav.append(prev,label,more);scroller.append(grid);container.append(scroller);
-    if(indices.length>50)container.append(nav);
-    render();
-  }
-  function ask(q){
-    if(!active||!q.trim())return;
-    const log=$('file-transcript'),reply=el('div','message assistant'),style=$('reply-format').value;
-    const a=answerTable(active,q);
-    reply.append(el('div','role','Orbit · Spreadsheet'),el('div','',a.message));
-    if(a.indices.length&&style!=='short'){
-      if(a.summary&&a.message!==a.summary)reply.append(el('small','',a.summary));
-      const details=el('details'),rows=a.indices.slice(0,6).map(i=>active.rowNumbers[i]).join(', ');
-      details.append(el('summary','','Source · '+active.name+' · rows '+rows+(a.indices.length>6?' …':'')));
-      details.open=style==='table';
-      const current=active;
-      const draw=()=>{if(details.open&&details.childElementCount===1)displayTable(details,a.indices,current);};
-      details.ontoggle=draw;draw();reply.append(details);
-    }
-    log.append(el('div','message user',q),reply);
-    while(log.children.length>20)log.firstChild.remove();
-    log.scrollTop=log.scrollHeight;$('file-input').value='';
-  }
-  $('file-form').onsubmit=e=>{e.preventDefault();ask($('file-input').value);};
-  $('file-clear').onclick=clearChat;
-  return {start,reset,chat};
+  return {start,reset};
 }
