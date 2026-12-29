@@ -4,6 +4,7 @@ import { GadgetError, KINDS, SCHEMA_EXAMPLES, normalizeGadget, parseModelGadget 
 import {validatePlan} from '../public/query-plan.js';
 import {passages} from "../public/grounding.js";
 import { MODELS, listDocs, getId, searchDocuments, plusDispatch, dailyAutomation, mcpDispatch } from './plus.mjs';
+import {productivityDispatch} from './productivity.mjs';
 const MODEL = MODELS[0].id;
 const enc = new TextEncoder();
 const COOKIE = 'orbit_session';
@@ -210,6 +211,7 @@ async function dispatch(req,env){
     if(!await sameSecret(b.token,env.WORKSPACE_TOKEN))fail(401,'Invalid access token.');
     return json({ok:true},200,{'Set-Cookie':cookie(req,await newSession(env.WORKSPACE_TOKEN),TTL)});
   }
+  if(p==='/api/productivity'||p.startsWith('/api/productivity/'))return productivityDispatch(req,env,{json,fail,body,sameSecret},p==='/api/productivity'&&await authorized(req,env));
   if(!await authorized(req,env))fail(401,'Sign in required.');
   if(p==='/api/rag/sources'&&m==='GET'){
     return json({documents:(await listDocs(db)).filter(d=>d.ready),usage:await usage(env)});
@@ -357,7 +359,13 @@ async function dispatch(req,env){
       const b=await body(req);await run(db,'UPDATE notes SET title=?,body=?,updated_at=? WHERE id=?',str(b.title,120,'Title'),str(b.body,4000,'Note',0),now(),k);return json({ok:true});
     }
     if(table==='tasks'&&m==='PATCH'){
-      const b=await body(req);if(typeof b.done!=='boolean')fail(400,'done must be a boolean.');await run(db,'UPDATE tasks SET done=? WHERE id=?',b.done?1:0,k);return json({ok:true});
+      const b=await body(req),existing=await one(db,'SELECT title,due,done FROM tasks WHERE id=?',k);
+      if(!Object.hasOwn(b,'done')&&!Object.hasOwn(b,'title')&&!Object.hasOwn(b,'due'))fail(400,'No task changes provided.');
+      if(Object.hasOwn(b,'done')&&typeof b.done!=='boolean')fail(400,'done must be a boolean.');
+      const title=Object.hasOwn(b,'title')?str(b.title,180,'Task'):existing.title;
+      const due=Object.hasOwn(b,'due')?(b.due===null||b.due===''?null:str(b.due,10,'Due date')):existing.due;
+      if(due&&(!/^\d{4}-\d{2}-\d{2}$/.test(due)||!Number.isFinite(Date.parse(due))||new Date(due).toISOString().slice(0,10)!==due))fail(400,'Invalid due date.');
+      await run(db,'UPDATE tasks SET title=?,due=?,done=? WHERE id=?',title,due,Object.hasOwn(b,'done')?Number(b.done):existing.done,k);return json({ok:true});
     }
     if(m==='DELETE'){
       if(table==='chats')await db.batch([db.prepare('DELETE FROM messages WHERE chat_id=?').bind(k),db.prepare('DELETE FROM chats WHERE id=?').bind(k)]);
